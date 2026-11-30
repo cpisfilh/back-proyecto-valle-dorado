@@ -2,6 +2,7 @@ import {
     createCliente,
     deleteCliente,
     getClientes,
+    getPrediosByCliente,
     updateCliente
 } from "../services/cliente.service.js";
 
@@ -13,6 +14,29 @@ export const get = async (req, res) => {
         res.json({
             message: "exito",
             data: clientes
+        });
+
+    } catch (error) {
+
+        res.status(200).json({
+            message: "error",
+            error: error.message
+        });
+
+    }
+};
+
+export const getPredios = async (req, res) => {
+    try {
+
+        const predios = await getPrediosByCliente(
+            req,
+            req.params.clienteId
+        );
+
+        res.json({
+            message: "exito",
+            data: predios
         });
 
     } catch (error) {
