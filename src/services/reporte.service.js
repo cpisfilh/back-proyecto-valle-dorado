@@ -28,8 +28,22 @@ function excelDate(value) {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 }
 
+async function getProjectName(proyectoId) {
+  const proyecto = await prisma.proyecto.findUnique({
+    where: { id: proyectoId },
+    select: { nombre: true },
+  });
+
+  if (!proyecto) {
+    throw new Error("Proyecto no encontrado.");
+  }
+
+  return proyecto.nombre;
+}
+
 async function generateIndividualReport(req, data) {
   const proyectoId = req.user.proyectoId;
+  const projectName = await getProjectName(proyectoId);
   const clienteId = Number(data.cliente_id);
   const predioId = Number(data.predio_id);
   const fechaInicio = parseDateOnly(data.fecha_inicio, "fecha_inicio");
@@ -121,7 +135,7 @@ async function generateIndividualReport(req, data) {
   const whiteBold = { bold: true, color: { argb: "FFFFFFFF" } };
 
   sheet.mergeCells("A1:F1");
-  sheet.getCell("A1").value = "REPORTE INDIVIDUAL";
+  sheet.getCell("A1").value = `REPORTE INDIVIDUAL - ${projectName}`;
   sheet.getCell("A1").font = { ...whiteBold, size: 14 };
   sheet.getCell("A1").alignment = { horizontal: "center" };
   sheet.getCell("A1").fill = blue;
@@ -215,6 +229,7 @@ async function generateIndividualReport(req, data) {
 
 async function generateGeneralReport(req, data) {
   const proyectoId = req.user.proyectoId;
+  const projectName = await getProjectName(proyectoId);
   const fechaInicio = parseDateOnly(data.fecha_inicio, "fecha_inicio");
   const fechaFin = parseDateOnly(data.fecha_fin, "fecha_fin");
 
@@ -283,7 +298,7 @@ async function generateGeneralReport(req, data) {
   const whiteBold = { bold: true, color: { argb: "FFFFFFFF" } };
 
   sheet.mergeCells("A1:G1");
-  sheet.getCell("A1").value = "REPORTE GENERAL";
+  sheet.getCell("A1").value = `REPORTE GENERAL - ${projectName}`;
   sheet.getCell("A1").font = { ...whiteBold, size: 14 };
   sheet.getCell("A1").alignment = { horizontal: "center" };
   sheet.getCell("A1").fill = blue;
