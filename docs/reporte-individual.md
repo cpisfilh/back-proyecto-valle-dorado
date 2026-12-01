@@ -222,8 +222,8 @@ El resumen mostrará:
 - Predio
 - Manzana
 - Lote
-- Cuota inicial
-- Fecha de cuota inicial
+- Detalle de cuotas iniciales pagadas
+- Total cuotas iniciales pagadas
 - Rango consultado
 
 ### Detalle de pagos
@@ -237,7 +237,7 @@ El detalle mostrará únicamente cuotas pagadas dentro del rango de fechas:
 | Monto pagado | `cuota.monto` |
 | Fecha de pago | `cuota.fecha_pago` |
 
-La cuota inicial se mostrará en el resumen y no se incluirá nuevamente en el detalle normal de cuotas.
+Las cuotas iniciales pagadas se mostrarán en un detalle propio y se incluirá su total acumulado. No se utilizará `pago.cuota_inicial` para calcular pagos realizados. Las cuotas iniciales no se incluirán nuevamente en el detalle normal de cuotas.
 
 Se podrá incluir al final del detalle un total de pagos de cuotas para facilitar la revisión contable.
 
@@ -342,5 +342,5 @@ La prueba manual de aceptación fue realizada correctamente en el flujo completo
 - [x] Verificar que se respete el proyecto activo.
 - [x] Verificar que sólo se incluyan cuotas pagadas.
 - [x] Verificar que el rango de fechas sea inclusivo.
-- [x] Verificar que la cuota inicial siempre aparezca en el resumen.
+- Verificar que todas las cuotas iniciales pagadas aparezcan en su detalle y total.
 - [x] Verificar que el archivo descargado pueda abrirse correctamente en Excel.
