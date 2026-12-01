@@ -10,7 +10,7 @@
 - [x] Endpoint para generar el reporte Excel
 - [x] Integración del consumo en el frontend
 - [x] Pantalla y menú del reporte
-- [ ] Validaciones y manejo de errores
+- [x] Validaciones y manejo de errores
 - [ ] Pruebas de backend
 - [ ] Pruebas de frontend
 
@@ -89,9 +89,9 @@ Cada fila del detalle del Excel podría contener:
 | Lote | `predio.lote.valor` |
 | Clientes | `pago.cliente_pago[].cliente.nombres/apellidos` |
 | DNI | `pago.cliente_pago[].cliente.dni` |
-| Cuota inicial | `pago.cuota_inicial` o cuota con `tipo = "INICIAL"` |
-| Fecha cuota inicial | `pago.fecha_cuota_inicial` o fecha de la cuota inicial |
-| Total cuotas pagadas | Suma de `cuota.monto` con `estado = true`, excluyendo la cuota inicial |
+| Total cuotas iniciales pagadas | Suma de `cuota.monto` con `tipo = "INICIAL"` y `estado = true` |
+| Total cuotas mensuales pagadas | Suma de `cuota.monto` con `tipo != "INICIAL"` y `estado = true` dentro del rango |
+| Total pagado | Total cuotas iniciales pagadas + total cuotas mensuales pagadas |
 
 Cuando existan varios clientes, sus nombres y DNI deberán mostrarse en una sola celda, separados por saltos de línea o por ` / ` para conservar una fila por predio.
 
@@ -130,15 +130,16 @@ Columnas iniciales propuestas:
 3. Lote
 4. Cliente(s)
 5. DNI(s)
-6. Cuota inicial
-7. Fecha cuota inicial
-8. Total pagado de cuotas
+6. Total cuotas iniciales pagadas
+7. Total cuotas mensuales pagadas
+8. Total pagado
 
 Al final de la tabla se podrá incluir:
 
 - Total de predios reportados.
-- Total acumulado de cuotas pagadas.
-- Total acumulado de cuotas iniciales.
+- Total acumulado de cuotas iniciales pagadas.
+- Total acumulado de cuotas mensuales pagadas.
+- Total acumulado pagado.
 
 ## 5. Endpoint propuesto
 
@@ -224,14 +225,15 @@ El reporte tendrá dos inputs obligatorios:
 
 Las cuotas normales se filtrarán por `fecha_pago`, con rango inclusivo.
 
-### 8.3 Cuota inicial y total
+### 8.3 Cuotas iniciales pagadas y total
+
+No se mostrará la cuota inicial pactada almacenada en `pago.cuota_inicial`.
 
 Se mostrarán por separado:
 
-- `Cuota inicial`.
-- `Total cuotas pagadas`.
-
-La cuota inicial no se sumará dentro de `Total cuotas pagadas`.
+- `Total cuotas iniciales pagadas`: suma de todas las cuotas `tipo = "INICIAL"` con `estado = true`.
+- `Total cuotas mensuales pagadas`: suma de cuotas no iniciales pagadas dentro del rango.
+- `Total pagado`: suma de los dos valores anteriores.
 
 ### 8.4 Estado de la cuota inicial
 

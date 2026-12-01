@@ -93,13 +93,15 @@ async function generateIndividualReport(req, data) {
 
   if (!pago) throw new Error("No se encontró un plan de pagos para el predio seleccionado.");
 
-  const cuotaInicial = pago.cuota.find((cuota) => cuota.tipo === "INICIAL");
+  const cuotasInicialesPagadas = pago.cuota.filter(
+    (cuota) => cuota.tipo === "INICIAL" && cuota.estado === true,
+  );
   const cuotasPagadas = pago.cuota.filter(
     (cuota) => cuota.tipo !== "INICIAL" && cuota.estado === true,
   );
 
-  if (cuotasPagadas.length === 0) {
-    throw new Error("No existen cuotas pagadas dentro del rango seleccionado.");
+  if (cuotasInicialesPagadas.length === 0 && cuotasPagadas.length === 0) {
+    throw new Error("No existen cuotas pagadas para el reporte.");
   }
 
   const workbook = new ExcelJS.Workbook();
@@ -138,17 +140,31 @@ async function generateIndividualReport(req, data) {
   ]);
 
   sheet.addRow([]);
-  sheet.mergeCells("A10:F10");
-  sheet.getCell("A10").value = "RESUMEN DE CUOTA INICIAL";
-  sheet.getCell("A10").font = whiteBold;
-  sheet.getCell("A10").fill = lightBlue;
-  sheet.addRows([
-    ["Cuota inicial", Number(cuotaInicial?.monto ?? pago.cuota_inicial ?? 0)],
-    ["Fecha de pago inicial", excelDate(cuotaInicial?.fecha_pago ?? pago.fecha_cuota_inicial)],
-    ["Estado", cuotaInicial ? (cuotaInicial.estado ? "Pagada" : "Pendiente") : (pago.fecha_cuota_inicial ? "Pagada" : "Pendiente")],
+  const initialSection = sheet.addRow(["PAGOS DE CUOTAS INICIALES"]);
+  sheet.mergeCells(`A${initialSection.number}:F${initialSection.number}`);
+  initialSection.font = whiteBold;
+  initialSection.fill = lightBlue;
+  const initialHeader = sheet.addRow(["Concepto", "Monto pagado", "Fecha de pago"]);
+  initialHeader.font = whiteBold;
+  initialHeader.fill = blue;
+
+  for (const cuota of cuotasInicialesPagadas) {
+    const row = sheet.addRow([
+      "Cuota inicial",
+      Number(cuota.monto),
+      excelDate(cuota.fecha_pago),
+    ]);
+    row.getCell(2).numFmt = '"S/" #,##0.00';
+    row.getCell(3).numFmt = "dd/mm/yyyy";
+  }
+
+  const totalInicial = sheet.addRow([
+    "",
+    "TOTAL INICIAL PAGADO",
+    cuotasInicialesPagadas.reduce((sum, cuota) => sum + Number(cuota.monto), 0),
   ]);
-  sheet.getCell("B11").numFmt = '"S/" #,##0.00';
-  sheet.getCell("B12").numFmt = "dd/mm/yyyy";
+  totalInicial.font = { bold: true };
+  totalInicial.getCell(3).numFmt = '"S/" #,##0.00';
 
   sheet.addRow([]);
   const section = sheet.addRow(["PAGOS DE CUOTAS"]);
@@ -165,9 +181,18 @@ async function generateIndividualReport(req, data) {
     row.getCell(4).numFmt = "dd/mm/yyyy";
   }
 
-  const total = sheet.addRow(["", "TOTAL PAGADO", cuotasPagadas.reduce((sum, cuota) => sum + Number(cuota.monto), 0)]);
+  const total = sheet.addRow(["", "TOTAL MENSUAL PAGADO", cuotasPagadas.reduce((sum, cuota) => sum + Number(cuota.monto), 0)]);
   total.font = { bold: true };
   total.getCell(3).numFmt = '"S/" #,##0.00';
+
+  const totalGeneral = sheet.addRow([
+    "",
+    "TOTAL PAGADO",
+    cuotasInicialesPagadas.reduce((sum, cuota) => sum + Number(cuota.monto), 0) +
+      cuotasPagadas.reduce((sum, cuota) => sum + Number(cuota.monto), 0),
+  ]);
+  totalGeneral.font = { bold: true };
+  totalGeneral.getCell(3).numFmt = '"S/" #,##0.00';
 
   sheet.eachRow((row) => {
     row.eachCell((cell) => {
@@ -248,9 +273,9 @@ async function generateGeneralReport(req, data) {
     { key: "manzana", width: 16 },
     { key: "lote", width: 14 },
     { key: "clientes", width: 48 },
-    { key: "cuotaInicial", width: 18 },
-    { key: "fechaInicial", width: 18 },
-    { key: "totalCuotas", width: 22 },
+    { key: "totalInicial", width: 24 },
+    { key: "totalMensual", width: 28 },
+    { key: "totalPagado", width: 20 },
   ];
 
   const blue = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1F4E78" } };
@@ -277,24 +302,29 @@ async function generateGeneralReport(req, data) {
     "Manzana",
     "Lote",
     "Clientes y DNI",
-    "Cuota inicial",
-    "Fecha cuota inicial",
-    "Total cuotas pagadas",
+    "Total inicial pagado",
+    "Total mensual pagado",
+    "Total pagado",
   ]);
   header.font = whiteBold;
   header.fill = blue;
   header.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
 
   let totalInicial = 0;
-  let totalCuotas = 0;
+  let totalMensual = 0;
 
   for (const pago of pagos) {
-    const cuotaInicial = pago.cuota.find((cuota) => cuota.tipo === "INICIAL");
-    const montoInicial = Number(cuotaInicial?.monto ?? pago.cuota_inicial ?? 0);
-    const cuotasPagadas = pago.cuota.filter(
+    const cuotasInicialesPagadas = pago.cuota.filter(
+      (cuota) => cuota.tipo === "INICIAL" && cuota.estado === true,
+    );
+    const cuotasMensualesPagadas = pago.cuota.filter(
       (cuota) => cuota.tipo !== "INICIAL" && cuota.estado === true,
     );
-    const totalPagadoCuotas = cuotasPagadas.reduce(
+    const totalInicialPagado = cuotasInicialesPagadas.reduce(
+      (sum, cuota) => sum + Number(cuota.monto),
+      0,
+    );
+    const totalMensualPagado = cuotasMensualesPagadas.reduce(
       (sum, cuota) => sum + Number(cuota.monto),
       0,
     );
@@ -307,18 +337,18 @@ async function generateGeneralReport(req, data) {
       pago.predio.manzana.valor,
       pago.predio.lote.valor,
       clientes,
-      montoInicial,
-      excelDate(cuotaInicial?.fecha_pago ?? pago.fecha_cuota_inicial),
-      totalPagadoCuotas,
+      totalInicialPagado,
+      totalMensualPagado,
+      totalInicialPagado + totalMensualPagado,
     ]);
 
     row.getCell(4).alignment = { vertical: "top", wrapText: true };
     row.getCell(5).numFmt = '"S/" #,##0.00';
-    row.getCell(6).numFmt = "dd/mm/yyyy";
+    row.getCell(6).numFmt = '"S/" #,##0.00';
     row.getCell(7).numFmt = '"S/" #,##0.00';
 
-    totalInicial += montoInicial;
-    totalCuotas += totalPagadoCuotas;
+    totalInicial += totalInicialPagado;
+    totalMensual += totalMensualPagado;
   }
 
   const totalRow = sheet.addRow([
@@ -327,11 +357,12 @@ async function generateGeneralReport(req, data) {
     "",
     "TOTALES",
     totalInicial,
-    "",
-    totalCuotas,
+    totalMensual,
+    totalInicial + totalMensual,
   ]);
   totalRow.font = { bold: true };
   totalRow.getCell(5).numFmt = '"S/" #,##0.00';
+  totalRow.getCell(6).numFmt = '"S/" #,##0.00';
   totalRow.getCell(7).numFmt = '"S/" #,##0.00';
 
   sheet.eachRow((row) => {
